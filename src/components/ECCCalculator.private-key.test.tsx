@@ -80,7 +80,7 @@ describe('ECCCalculator', () => {
 
       const input = screen.getByDisplayValue('');
       expect(input).toBeInTheDocument();
-      expect(input).toHaveAttribute('readonly');
+      expect(input).not.toHaveAttribute('readonly');
     });
   });
 

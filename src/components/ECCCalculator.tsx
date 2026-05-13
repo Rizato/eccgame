@@ -58,6 +58,30 @@ const GOLDEN_RATIO_VALUES: Record<GoldenRatioOption, string> = {
   [GoldenRatioOption.NEGATED]: '0x' + negatedGoldenRatioScalar.toString(16).toUpperCase(),
 };
 
+const HOLD_REPEAT_INITIAL_DELAY_MS = 320;
+const HOLD_REPEAT_MIN_DELAY_MS = 24;
+const HOLD_REPEAT_ACCELERATION = 0.72;
+
+function normalizeCalculatorInput(rawValue: string): string | null {
+  const compactValue = rawValue.trim().replace(/[\s,_]/g, '');
+
+  if (!compactValue) {
+    return '';
+  }
+
+  const hasHexPrefix = compactValue.toLowerCase().startsWith('0x');
+  const valueWithoutPrefix = hasHexPrefix ? compactValue.slice(2) : compactValue;
+
+  if (!valueWithoutPrefix || !/^[0-9a-f]+$/i.test(valueWithoutPrefix)) {
+    return null;
+  }
+
+  const normalizedValue = valueWithoutPrefix.toUpperCase();
+  const shouldUseHex = hasHexPrefix || /[A-F]/.test(normalizedValue);
+
+  return shouldUseHex ? `0x${normalizedValue}` : normalizedValue;
+}
+
 const ECCCalculator: React.FC<ECCCalculatorProps> = ({
   currentPoint,
   challengePublicKey,
@@ -138,6 +162,9 @@ const ECCCalculator: React.FC<ECCCalculatorProps> = ({
   const [goldenRatioOption, setGoldenRatioOption] = useState(GoldenRatioOption.POSITIVE);
   const [showGoldenRatioMenu, setShowGoldenRatioMenu] = useState(false);
   const goldenRatioControlRef = useRef<HTMLDivElement>(null);
+  const holdRepeatTimeoutRef = useRef<number | null>(null);
+  const holdRepeatDelayRef = useRef(HOLD_REPEAT_INITIAL_DELAY_MS);
+  const suppressNextClickRef = useRef(false);
 
   const generatorPoint = getGeneratorPoint();
 
@@ -214,6 +241,23 @@ const ECCCalculator: React.FC<ECCCalculatorProps> = ({
       setLastOperationType(null);
     },
     [isLocked]
+  );
+
+  const replaceCalculatorValueFromInput = useCallback(
+    (value: string) => {
+      if (isLocked) return;
+
+      const normalizedValue = normalizeCalculatorInput(value);
+
+      if (normalizedValue === null) {
+        onError('Calculator value must be a decimal integer or hex value');
+        return;
+      }
+
+      onError(null);
+      setCalculatorValue(normalizedValue);
+    },
+    [isLocked, onError, setCalculatorValue]
   );
 
   const setGoldenRatioValue = useCallback(
@@ -485,6 +529,73 @@ const ECCCalculator: React.FC<ECCCalculatorProps> = ({
     }
   }, [currentPoint, dispatchOperation, onPointChange, onError, isLocked]);
 
+  const quickAddGRef = useRef(quickAddG);
+  const quickSubtractGRef = useRef(quickSubtractG);
+  const quickDoubleRef = useRef(quickDouble);
+  const quickHalveRef = useRef(quickHalve);
+  const selectedGoldenRatioRef = useRef(useSelectedGoldenRatioValue);
+
+  quickAddGRef.current = quickAddG;
+  quickSubtractGRef.current = quickSubtractG;
+  quickDoubleRef.current = quickDouble;
+  quickHalveRef.current = quickHalve;
+  selectedGoldenRatioRef.current = useSelectedGoldenRatioValue;
+
+  const stopHoldRepeat = useCallback(() => {
+    if (holdRepeatTimeoutRef.current !== null) {
+      window.clearTimeout(holdRepeatTimeoutRef.current);
+      holdRepeatTimeoutRef.current = null;
+    }
+    holdRepeatDelayRef.current = HOLD_REPEAT_INITIAL_DELAY_MS;
+  }, []);
+
+  const startHoldRepeat = useCallback(
+    (action: () => void) => {
+      if (isLocked) return;
+
+      stopHoldRepeat();
+      action();
+
+      const repeat = () => {
+        action();
+        holdRepeatDelayRef.current = Math.max(
+          HOLD_REPEAT_MIN_DELAY_MS,
+          Math.floor(holdRepeatDelayRef.current * HOLD_REPEAT_ACCELERATION)
+        );
+        holdRepeatTimeoutRef.current = window.setTimeout(repeat, holdRepeatDelayRef.current);
+      };
+
+      holdRepeatTimeoutRef.current = window.setTimeout(
+        repeat,
+        HOLD_REPEAT_INITIAL_DELAY_MS
+      );
+    },
+    [isLocked, stopHoldRepeat]
+  );
+
+  const createHoldRepeatHandlers = useCallback(
+    (action: () => void) => ({
+      onPointerDown: (event: React.PointerEvent<HTMLButtonElement>) => {
+        if (event.button !== 0 && event.button !== undefined) return;
+        event.preventDefault();
+        event.currentTarget.setPointerCapture?.(event.pointerId);
+        suppressNextClickRef.current = true;
+        startHoldRepeat(action);
+      },
+      onPointerUp: stopHoldRepeat,
+      onPointerCancel: stopHoldRepeat,
+      onPointerLeave: stopHoldRepeat,
+      onClick: () => {
+        if (suppressNextClickRef.current) {
+          suppressNextClickRef.current = false;
+          return;
+        }
+        action();
+      },
+    }),
+    [startHoldRepeat, stopHoldRepeat]
+  );
+
   // Go Here function - jumps directly to G × scalar
   const goHere = useCallback(() => {
     if (isLocked || !calculatorDisplay) return;
@@ -672,6 +783,8 @@ const ECCCalculator: React.FC<ECCCalculatorProps> = ({
     document.addEventListener('pointerdown', handleDocumentPointerDown);
     return () => document.removeEventListener('pointerdown', handleDocumentPointerDown);
   }, []);
+
+  useEffect(() => stopHoldRepeat, [stopHoldRepeat]);
 
   // Expose calculator display setter to parent
   useEffect(() => {
@@ -868,7 +981,11 @@ const ECCCalculator: React.FC<ECCCalculatorProps> = ({
             value={calculatorDisplay}
             placeholder="0"
             className="calculator-input"
-            readOnly
+            onChange={event => replaceCalculatorValueFromInput(event.currentTarget.value)}
+            onPaste={event => {
+              event.preventDefault();
+              replaceCalculatorValueFromInput(event.clipboardData.getData('text'));
+            }}
           />
           <button
             onClick={goHere}
@@ -883,16 +1000,28 @@ const ECCCalculator: React.FC<ECCCalculatorProps> = ({
         <div className="calculator-buttons">
           <div className="calculator-main-grid">
             {/* Row 1: Quick operations */}
-            <button onClick={quickAddG} className="calc-button quick-op add">
+            <button
+              {...createHoldRepeatHandlers(() => quickAddGRef.current())}
+              className="calc-button quick-op add"
+            >
               +1
             </button>
-            <button onClick={quickSubtractG} className="calc-button quick-op subtract">
+            <button
+              {...createHoldRepeatHandlers(() => quickSubtractGRef.current())}
+              className="calc-button quick-op subtract"
+            >
               -1
             </button>
-            <button onClick={quickDouble} className="calc-button quick-op multiply">
+            <button
+              {...createHoldRepeatHandlers(() => quickDoubleRef.current())}
+              className="calc-button quick-op multiply"
+            >
               ×2
             </button>
-            <button onClick={quickHalve} className="calc-button quick-op divide">
+            <button
+              {...createHoldRepeatHandlers(() => quickHalveRef.current())}
+              className="calc-button quick-op divide"
+            >
               ÷2
             </button>
             <button onClick={quickNegate} className="calc-button quick-op negate">
@@ -1013,7 +1142,7 @@ const ECCCalculator: React.FC<ECCCalculatorProps> = ({
             </button>
             <div className="golden-ratio-control" ref={goldenRatioControlRef}>
               <button
-                onClick={useSelectedGoldenRatioValue}
+                {...createHoldRepeatHandlers(() => selectedGoldenRatioRef.current())}
                 className="calc-button golden-ratio-main"
                 title="Use golden ratio scalar"
                 aria-label="Use golden ratio scalar"

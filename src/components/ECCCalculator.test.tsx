@@ -207,6 +207,46 @@ describe('ECCCalculator', () => {
         expect(modInverse(scalar, CURVE_N)).toBe((CURVE_N - scalar - 1n) % CURVE_N);
       }
     });
+
+    it('should paste large calculator values with separators', async () => {
+      await act(async () => {
+        renderWithStore(<ECCCalculator {...createDefaultProps()} />);
+      });
+
+      const input = screen.getByPlaceholderText('0');
+
+      await act(async () => {
+        fireEvent.paste(input, {
+          clipboardData: {
+            getData: () => '0xabc_def 123',
+          },
+        });
+      });
+
+      expect(screen.getByDisplayValue('0xABCDEF123')).toBeInTheDocument();
+    });
+
+    it('should accelerate quick operations while held', async () => {
+      vi.useFakeTimers();
+
+      try {
+        await act(async () => {
+          renderWithStore(<ECCCalculator {...createDefaultProps()} />);
+        });
+
+        const quickAddButton = screen.getByText('+1');
+
+        await act(async () => {
+          fireEvent.pointerDown(quickAddButton, { button: 0, pointerId: 1 });
+          vi.advanceTimersByTime(1000);
+          fireEvent.pointerUp(quickAddButton, { pointerId: 1 });
+        });
+
+        expect(mockOnPointChange.mock.calls.length).toBeGreaterThan(5);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
   });
 
   describe('Point Information Display', () => {
