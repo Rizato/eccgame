@@ -138,6 +138,42 @@ describe('ECCCalculator', () => {
       expect(screen.getByText('×2')).toBeInTheDocument();
       expect(screen.getByText('÷2')).toBeInTheDocument();
     });
+
+    it('should enter the positive golden ratio scalar', async () => {
+      await act(async () => {
+        renderWithStore(<ECCCalculator {...createDefaultProps()} />);
+      });
+
+      await act(async () => {
+        fireEvent.click(screen.getByLabelText('Use golden ratio scalar'));
+      });
+
+      expect(
+        screen.getByDisplayValue(
+          '0x9E3779B97F4A7C15F39CC0605CEDC833477394A4B665B1D25E46D78CE158D565'
+        )
+      ).toBeInTheDocument();
+    });
+
+    it('should choose the negated golden ratio scalar from the caret menu', async () => {
+      await act(async () => {
+        renderWithStore(<ECCCalculator {...createDefaultProps()} />);
+      });
+
+      await act(async () => {
+        fireEvent.click(screen.getByLabelText('Choose golden ratio scalar'));
+      });
+
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: '-φ' }));
+      });
+
+      expect(
+        screen.getByDisplayValue(
+          '0x61C8864680B583EA0C633F9FA31237CB733B4841F8E2EE69618B86FFEEDD6BDC'
+        )
+      ).toBeInTheDocument();
+    });
   });
 
   describe('Point Information Display', () => {

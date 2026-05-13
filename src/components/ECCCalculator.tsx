@@ -46,6 +46,18 @@ interface ECCCalculatorProps {
   calculatorDisplayRef?: React.MutableRefObject<((value: string) => void) | null>;
 }
 
+enum GoldenRatioOption {
+  POSITIVE = 'positive',
+  NEGATED = 'negated',
+}
+
+const GOLDEN_RATIO_VALUES: Record<GoldenRatioOption, string> = {
+  [GoldenRatioOption.POSITIVE]:
+    '0x9E3779B97F4A7C15F39CC0605CEDC833477394A4B665B1D25E46D78CE158D565',
+  [GoldenRatioOption.NEGATED]:
+    '0x61C8864680B583EA0C633F9FA31237CB733B4841F8E2EE69618B86FFEEDD6BDC',
+};
+
 const ECCCalculator: React.FC<ECCCalculatorProps> = ({
   currentPoint,
   challengePublicKey,
@@ -123,6 +135,9 @@ const ECCCalculator: React.FC<ECCCalculatorProps> = ({
   const privateKeyDisplayMode = useAppSelector(state => state.ui.privateKeyDisplayMode);
   const privateKeyHexMode = privateKeyDisplayMode === 'hex';
   const [showSaveModal, setShowSaveModal] = useState(false);
+  const [goldenRatioOption, setGoldenRatioOption] = useState(GoldenRatioOption.POSITIVE);
+  const [showGoldenRatioMenu, setShowGoldenRatioMenu] = useState(false);
+  const goldenRatioControlRef = useRef<HTMLDivElement>(null);
 
   const generatorPoint = getGeneratorPoint();
 
@@ -189,6 +204,30 @@ const ECCCalculator: React.FC<ECCCalculatorProps> = ({
     setLastOperationType(null);
     setHexMode(false);
   }, []);
+
+  const setCalculatorValue = useCallback(
+    (value: string) => {
+      if (isLocked) return;
+      setCalculatorDisplay(value);
+      setHexMode(value.startsWith('0x'));
+      setPendingOperation(null);
+      setLastOperationType(null);
+    },
+    [isLocked]
+  );
+
+  const setGoldenRatioValue = useCallback(
+    (option: GoldenRatioOption) => {
+      setGoldenRatioOption(option);
+      setCalculatorValue(GOLDEN_RATIO_VALUES[option]);
+      setShowGoldenRatioMenu(false);
+    },
+    [setCalculatorValue]
+  );
+
+  const useSelectedGoldenRatioValue = useCallback(() => {
+    setCalculatorValue(GOLDEN_RATIO_VALUES[goldenRatioOption]);
+  }, [goldenRatioOption, setCalculatorValue]);
 
   const toggleHexMode = useCallback(() => {
     setCalculatorDisplay(prev => {
@@ -623,6 +662,17 @@ const ECCCalculator: React.FC<ECCCalculatorProps> = ({
   // Assign the function to the ref so it can be called from setCalculatorOperation
   executeCalculatorOperationRef.current = executeCalculatorOperation;
 
+  useEffect(() => {
+    const handleDocumentPointerDown = (event: PointerEvent) => {
+      if (!goldenRatioControlRef.current?.contains(event.target as Node)) {
+        setShowGoldenRatioMenu(false);
+      }
+    };
+
+    document.addEventListener('pointerdown', handleDocumentPointerDown);
+    return () => document.removeEventListener('pointerdown', handleDocumentPointerDown);
+  }, []);
+
   // Expose calculator display setter to parent
   useEffect(() => {
     if (calculatorDisplayRef) {
@@ -961,7 +1011,43 @@ const ECCCalculator: React.FC<ECCCalculatorProps> = ({
             >
               0x
             </button>
-            <button className="calc-button spacer"></button>
+            <div className="golden-ratio-control" ref={goldenRatioControlRef}>
+              <button
+                onClick={useSelectedGoldenRatioValue}
+                className="calc-button golden-ratio-main"
+                title="Use golden ratio scalar"
+                aria-label="Use golden ratio scalar"
+              >
+                φ
+              </button>
+              <button
+                onClick={() => setShowGoldenRatioMenu(prev => !prev)}
+                className="golden-ratio-caret"
+                title="Choose golden ratio scalar"
+                aria-label="Choose golden ratio scalar"
+                aria-expanded={showGoldenRatioMenu}
+              >
+                ▾
+              </button>
+              {showGoldenRatioMenu && (
+                <div className="golden-ratio-menu">
+                  <button
+                    onClick={() => setGoldenRatioValue(GoldenRatioOption.POSITIVE)}
+                    className="golden-ratio-menu-item"
+                    aria-pressed={goldenRatioOption === GoldenRatioOption.POSITIVE}
+                  >
+                    φ
+                  </button>
+                  <button
+                    onClick={() => setGoldenRatioValue(GoldenRatioOption.NEGATED)}
+                    className="golden-ratio-menu-item"
+                    aria-pressed={goldenRatioOption === GoldenRatioOption.NEGATED}
+                  >
+                    -φ
+                  </button>
+                </div>
+              )}
+            </div>
             <button className="calc-button spacer"></button>
             <button
               onClick={() => {

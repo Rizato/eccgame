@@ -470,6 +470,78 @@
   box-shadow: 0 0 0 2px rgb(217 119 6 / 0.3);
 }
 
+.golden-ratio-control {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 20px;
+  min-width: 0;
+  min-height: 32px;
+  aspect-ratio: 1;
+}
+
+.golden-ratio-main {
+  border-radius: var(--radius) 0 0 var(--radius);
+  background: linear-gradient(135deg, #f59e0b, #d97706);
+  border-color: #d97706;
+  color: var(--text-inverse);
+  font-weight: 800;
+  min-width: 0;
+  width: 100%;
+}
+
+.golden-ratio-main:hover {
+  background: linear-gradient(135deg, #fbbf24, #d97706);
+}
+
+.golden-ratio-caret {
+  border: 1px solid #b45309;
+  border-left: none;
+  border-radius: 0 var(--radius) var(--radius) 0;
+  background: #b45309;
+  color: var(--text-inverse);
+  cursor: pointer;
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 0;
+  box-shadow: var(--shadow);
+}
+
+.golden-ratio-caret:hover {
+  background: #92400e;
+}
+
+.golden-ratio-menu {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 4px);
+  z-index: 20;
+  min-width: 72px;
+  overflow: hidden;
+  border: 1px solid #d97706;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  box-shadow: var(--shadow-lg);
+}
+
+.golden-ratio-menu-item {
+  display: block;
+  width: 100%;
+  border: none;
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+  font-size: 0.875rem;
+  font-weight: 700;
+  padding: 8px 10px;
+  text-align: center;
+}
+
+.golden-ratio-menu-item:hover,
+.golden-ratio-menu-item[aria-pressed='true'] {
+  background: rgb(245 158 11 / 0.16);
+  color: #b45309;
+}
+
 .calc-button.quick-op.add {
   background: var(--purple);
   color: var(--text-inverse);
@@ -645,6 +717,11 @@
     padding: 0;
     min-width: 0;
     box-sizing: border-box;
+  }
+
+  .golden-ratio-control {
+    min-height: 44px;
+    grid-template-columns: minmax(0, 1fr) 18px;
   }
 
   .calc-button.operator {
