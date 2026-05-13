@@ -20,6 +20,7 @@ import { getP2PKHAddress } from '../utils/crypto';
 import {
   bigintToHex,
   CURVE_N,
+  getCurveOrderGoldenRatioScalars,
   getGeneratorPoint,
   hexToBigint,
   isPointOnCurve,
@@ -51,11 +52,10 @@ enum GoldenRatioOption {
   NEGATED = 'negated',
 }
 
+const [positiveGoldenRatioScalar, negatedGoldenRatioScalar] = getCurveOrderGoldenRatioScalars();
 const GOLDEN_RATIO_VALUES: Record<GoldenRatioOption, string> = {
-  [GoldenRatioOption.POSITIVE]:
-    '0x9E3779B97F4A7C15F39CC0605CEDC833477394A4B665B1D25E46D78CE158D565',
-  [GoldenRatioOption.NEGATED]:
-    '0x61C8864680B583EA0C633F9FA31237CB733B4841F8E2EE69618B86FFEEDD6BDC',
+  [GoldenRatioOption.POSITIVE]: '0x' + positiveGoldenRatioScalar.toString(16).toUpperCase(),
+  [GoldenRatioOption.NEGATED]: '0x' + negatedGoldenRatioScalar.toString(16).toUpperCase(),
 };
 
 const ECCCalculator: React.FC<ECCCalculatorProps> = ({

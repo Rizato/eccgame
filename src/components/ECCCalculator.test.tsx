@@ -4,6 +4,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   getGeneratorPoint,
   CURVE_N,
+  hexToBigint,
+  modInverse,
+  modPow,
   pointMultiply,
   pointMultiplyWithIntermediates,
 } from '../utils/ecc';
@@ -150,7 +153,7 @@ describe('ECCCalculator', () => {
 
       expect(
         screen.getByDisplayValue(
-          '0x9E3779B97F4A7C15F39CC0605CEDC833477394A4B665B1D25E46D78CE158D565'
+          '0x5363AD4CC05C30E0A5261C028812645A122E22EA20816678DF02967C1B23BD72'
         )
       ).toBeInTheDocument();
     });
@@ -170,9 +173,39 @@ describe('ECCCalculator', () => {
 
       expect(
         screen.getByDisplayValue(
-          '0x61C8864680B583EA0C633F9FA31237CB733B4841F8E2EE69618B86FFEEDD6BDC'
+          '0xAC9C52B33FA3CF1F5AD9E3FD77ED9BA4A880B9FC8EC739C2E0CFC810B51283CE'
         )
       ).toBeInTheDocument();
+    });
+
+    it('should use scalar roots whose inverse is n - scalar - 1', async () => {
+      await act(async () => {
+        renderWithStore(<ECCCalculator {...createDefaultProps()} />);
+      });
+
+      await act(async () => {
+        fireEvent.click(screen.getByLabelText('Use golden ratio scalar'));
+      });
+
+      const positiveInput = screen.getByPlaceholderText('0') as HTMLInputElement;
+      const positiveScalar = hexToBigint(positiveInput.value);
+
+      await act(async () => {
+        fireEvent.click(screen.getByLabelText('Choose golden ratio scalar'));
+      });
+
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: '-φ' }));
+      });
+
+      const negatedInput = screen.getByPlaceholderText('0') as HTMLInputElement;
+      const negatedScalar = hexToBigint(negatedInput.value);
+
+      for (const scalar of [positiveScalar, negatedScalar]) {
+        expect((scalar * scalar + scalar + 1n) % CURVE_N).toBe(0n);
+        expect(modPow(scalar, 3n, CURVE_N)).toBe(1n);
+        expect(modInverse(scalar, CURVE_N)).toBe((CURVE_N - scalar - 1n) % CURVE_N);
+      }
     });
   });
 

@@ -323,6 +323,89 @@ export function modInverse(a: bigint, m: bigint): bigint {
   return ((x % m) + m) % m; // Normalize to [0, m)
 }
 
+export function modPow(base: bigint, exponent: bigint, modulus: bigint): bigint {
+  if (modulus <= 0n) {
+    throw new Error('Modulus must be positive');
+  }
+
+  let result = 1n;
+  let power = ((base % modulus) + modulus) % modulus;
+  let remainingExponent = exponent;
+
+  while (remainingExponent > 0n) {
+    if (remainingExponent & 1n) {
+      result = (result * power) % modulus;
+    }
+    power = (power * power) % modulus;
+    remainingExponent >>= 1n;
+  }
+
+  return result;
+}
+
+export function modSqrtPrime(value: bigint, prime: bigint): bigint {
+  const residue = ((value % prime) + prime) % prime;
+
+  if (residue === 0n) return 0n;
+  if (prime === 2n) return residue;
+
+  const legendreSymbol = modPow(residue, (prime - 1n) / 2n, prime);
+  if (legendreSymbol !== 1n) {
+    throw new Error('Square root does not exist for this modulus');
+  }
+
+  if (prime % 4n === 3n) {
+    return modPow(residue, (prime + 1n) / 4n, prime);
+  }
+
+  let q = prime - 1n;
+  let s = 0n;
+  while ((q & 1n) === 0n) {
+    s += 1n;
+    q >>= 1n;
+  }
+
+  let quadraticNonResidue = 2n;
+  while (modPow(quadraticNonResidue, (prime - 1n) / 2n, prime) !== prime - 1n) {
+    quadraticNonResidue += 1n;
+  }
+
+  let m = s;
+  let c = modPow(quadraticNonResidue, q, prime);
+  let t = modPow(residue, q, prime);
+  let r = modPow(residue, (q + 1n) / 2n, prime);
+
+  while (t !== 1n) {
+    let i = 1n;
+    let squared = (t * t) % prime;
+
+    while (squared !== 1n) {
+      squared = (squared * squared) % prime;
+      i += 1n;
+      if (i === m) {
+        throw new Error('Square root search failed');
+      }
+    }
+
+    const b = modPow(c, 1n << (m - i - 1n), prime);
+    m = i;
+    c = (b * b) % prime;
+    t = (t * c) % prime;
+    r = (r * b) % prime;
+  }
+
+  return r;
+}
+
+export function getCurveOrderGoldenRatioScalars(): [bigint, bigint] {
+  const sqrtNegativeThree = modSqrtPrime(-3n, CURVE_N);
+  const inverseTwo = modInverse(2n, CURVE_N);
+  const positive = (((sqrtNegativeThree - 1n) * inverseTwo) % CURVE_N + CURVE_N) % CURVE_N;
+  const conjugate = (((-sqrtNegativeThree - 1n) * inverseTwo) % CURVE_N + CURVE_N) % CURVE_N;
+
+  return positive < conjugate ? [positive, conjugate] : [conjugate, positive];
+}
+
 /**
  * Extended Euclidean algorithm
  */
